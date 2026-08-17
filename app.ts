@@ -889,6 +889,86 @@ app.get("/daily-record/:account", async (req, res) => {
 });
 
 
+app.get("/daily/records/:account", async (req, res) => {
+  try {
+    const account =
+      req.params.account.trim().toUpperCase();
+
+    const year = Number(req.query.year);
+    const month = Number(req.query.month);
+
+    if (
+      !Number.isInteger(year) ||
+      !Number.isInteger(month) ||
+      month < 1 ||
+      month > 12
+    ) {
+      return res.status(400).json({
+        ok: false,
+        message: "year 或 month 参数无效",
+      });
+    }
+
+    const user =
+      await prisma.user.findUnique({
+        where: { account },
+        select: { id: true },
+      });
+
+    if (!user) {
+      return res.status(404).json({
+        ok: false,
+        message: "用户不存在",
+      });
+    }
+
+    const monthText =
+      String(month).padStart(2, "0");
+
+    const startDate =
+      `${year}-${monthText}-01`;
+
+    const lastDay =
+      new Date(year, month, 0).getDate();
+
+    const endDate =
+      `${year}-${monthText}-${String(lastDay).padStart(2, "0")}`;
+
+    const records =
+      await prisma.dailyDraw.findMany({
+        where: {
+          userId: user.id,
+          drawDate: {
+            gte: startDate,
+            lte: endDate,
+          },
+        },
+        orderBy: {
+          drawDate: "asc",
+        },
+        include: {
+          nft: true,
+        },
+      });
+
+    return res.json({
+      ok: true,
+      year,
+      month,
+      records,
+    });
+
+  } catch (error) {
+    console.error("GET /daily/records failed:", error);
+
+    return res.status(500).json({
+      ok: false,
+      message: "服务器内部错误",
+    });
+  }
+});
+
+
 app.listen(
   9000,
   "0.0.0.0",
